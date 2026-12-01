@@ -1,0 +1,52 @@
+[
+  {
+    "id": "register",
+    "name": "Create an account",
+    "goal": "Create a new account on the shop.",
+    "start_path": "register.html",
+    "expected_max_pages": 2,
+    "test_data": {
+      "name": "Test User",
+      "email": "test.user@example.com",
+      "password": "Passw0rd!x"
+    },
+    "success": {
+      "url_contains": "index.html",
+      "js": "() => !!localStorage.getItem('user')"
+    },
+    "direct_path": [
+      "register.html",
+      "index.html"
+    ],
+    "reference_actions": 4
+  },
+  {
+    "id": "buy",
+    "name": "Buy a product",
+    "goal": "Find a product, add it to the bag and complete checkout.",
+    "start_path": "index.html",
+    "expected_max_pages": 5,
+    "test_data": {
+      "address": "1 Main St",
+      "city": "Springfield",
+      "zip": "12345",
+      "card": "4242 4242 4242 4242",
+      "expiry": "12/30"
+    },
+    "success": {
+      "url_contains": "done.html",
+      "js": "() => !!localStorage.getItem('order')"
+    },
+    "direct_path": [
+      "index.html",
+      "product.html",
+      "cart.html",
+      "checkout1.html",
+      "checkout2.html",
+      "checkout3.html",
+      "checkout4.html",
+      "done.html"
+    ],
+    "reference_actions": 16
+  }
+]

@@ -1,0 +1,182 @@
+PERSONAPILOT — 3–5 MINUTE PRESENTATION SCRIPT
+GEN Z TECHIES | Mavericks Gen AI Designathon
+Presenter: Akilraj K R — Team Leader & Product Strategy Lead
+
+PRESENTATION PLAN (4 MINUTES 30 SECONDS + 30 SECONDS BUFFER)
+--------------------------------------------------------
+00:00–00:40 | Slides 1–3   | Introduction & business problem
+00:40–01:30 | Slides 4–7   | Solution & competitive advantage
+01:30–02:20 | Slides 8–11  | Gen AI & architecture
+02:20–03:10 | Slides 12–18 | Enterprise value & feasibility
+03:10–04:10 | Slide 19     | Product demo
+04:10–04:30 | Slides 20–21 | Closing
+
+PHASE 1 — INTRODUCTION AND BUSINESS PROBLEM
+00:00–00:40
+
+SLIDE 1 — INTRODUCTION
+
+Good morning everyone.
+
+What if an application passes every functional test, but its customers still struggle to use it?
+
+This is the gap we are addressing through PersonaPilot, an AI-powered behavioural intelligence platform that detects user experience and accessibility issues before they reach real customers.
+
+SLIDE 2 — TEAM DETAILS
+
+We are Team GEN Z TECHIES. I am Akilraj, leading product strategy, along with Vigneshwaran and Karthick Raja, leading AI intelligence and platform engineering.
+
+SLIDE 3 — BUSINESS IMPACT
+
+Today, functional testing validates whether an application works, while manual usability testing requires considerable time and effort.
+
+PersonaPilot bridges this gap through repeatable, AI-powered usability testing that can help organisations reduce rework and improve customer experience.
+
+PHASE 2 — SOLUTION AND COMPETITIVE ADVANTAGE
+00:40–01:30
+
+SLIDE 4 — PROPOSED SOLUTION
+
+Our platform creates AI personas representing different types of users, such as low-vision, keyboard-only and impatient customers.
+
+These personas interact with real applications, identify friction and capture screenshots, network events and interaction evidence.
+
+SLIDE 5 — INTELLIGENCE FLYWHEEL (KEY SELLING POINT)
+
+Our strongest differentiator is persistent digital twin memory. Every human-validated behavioural observation can contribute to future sessions, creating reusable knowledge across software releases.
+
+SLIDE 6 — MOAT PILLARS
+
+We combine digital twin memory, evidence-based findings, invisible-failure detection, accessibility checks and governed AI within a single platform.
+
+SLIDE 7 — COMPETITIVE COMPARISON
+
+Traditional automation checks whether an application works. PersonaPilot explores whether different users can actually use it. It complements existing automation and manual testing.
+
+PHASE 3 — TECHNICAL ARCHITECTURE AND GEN AI
+01:30–02:20
+
+SLIDE 8 — TECHNOLOGIES USED
+
+We built PersonaPilot using React, FastAPI, Playwright, Gemini, Groq and Supabase PostgreSQL.
+
+SLIDE 9 — GEN AI UTILISATION
+
+Generative AI enables autonomous persona decision-making, visual understanding, persona generation and findings explanation, through a central gateway that manages validation, rate limits and fallback.
+
+SLIDE 10 — ARCHITECTURE ABSTRACT
+
+Our architecture separates application execution, AI intelligence and evidence management to ensure modularity and traceability.
+
+SLIDE 11 — SYSTEM ARCHITECTURE (KEY TECHNICAL SLIDE)
+
+The user configures a journey through React. FastAPI orchestrates the run, the AI decides the next action, Playwright performs it, and Supabase stores the evidence.
+
+Human reviewers validate the findings before accepted knowledge influences future digital twin sessions.
+
+Architecture flow:
+React (user configuration) -> FastAPI (orchestration) -> Gemini/Groq (AI decisions) -> Playwright (browser execution) -> Supabase (evidence storage) -> Human validation and twin evolution.
+
+PHASE 4 — ENTERPRISE VALUE AND FEASIBILITY
+02:20–03:10
+
+SLIDE 12 — ALIGNMENT WITH HEXAWARE (KEY BUSINESS SLIDE)
+
+For Hexaware, PersonaPilot can become a reusable Gen AI quality engineering accelerator across banking, retail, travel and enterprise applications, with potential to reduce repetitive testing effort.
+
+SLIDE 13 — FUNCTIONAL ARCHITECTURE
+
+The workflow is simple: configure, execute, observe, analyse, review and learn.
+
+SLIDE 14 — TECHNICAL ARCHITECTURE
+
+Our modular architecture supports database-backed orchestration, provider-independent AI and flexible persistence.
+
+SLIDE 15 — INNOVATION AND CREATIVITY
+
+One practical innovation is detecting invisible failures. In our demo application, a repeated checkout action created two backend orders, even though the interface did not clearly reveal the failure.
+
+SLIDE 16 — SCALABILITY, PERFORMANCE AND SECURITY
+
+Our prototype includes scalable queue architecture, workspace isolation, role-based access and private evidence storage.
+
+SLIDE 17 — BEST PRACTICES
+
+We follow structured validation, automated testing, auditability and responsible AI practices.
+
+SLIDE 18 — USER EXPERIENCE
+
+All these capabilities are accessible through a unified dashboard, with execution replay, findings review, analytics and reporting.
+
+PHASE 5 — PRODUCT DEMONSTRATION
+03:10–04:10
+
+SLIDE 19 — CONSOLE OUTPUT
+
+The original video is 3 minutes 55 seconds. Do not play it in full.
+Prepare a 60-second highlight cut with the following suggested sequence:
+  0–10 sec: Dashboard and digital twins
+ 10–25 sec: AI-driven browser execution
+ 25–40 sec: Detected issues and evidence replay
+ 40–50 sec: Findings and report
+ 50–60 sec: Version comparison
+
+These are suggested highlight durations, not verified timestamps in the original video.
+
+BEFORE STARTING:
+To demonstrate the feasibility of our solution, we developed a working prototype and tested it using an e-commerce purchase journey.
+
+WHILE DEMONSTRATING:
+Here, different AI personas attempt to complete a purchase. Every interaction is recorded, potential issues are identified, and reviewers can validate them with supporting evidence.
+
+AFTER DEMONSTRATING:
+This allows teams to verify whether identified problems have been resolved in subsequent releases.
+
+YouTube: https://www.youtube.com/watch?v=AjIGucKvwcg
+GitHub: https://github.com/Karthickraja018/GenZ-Techies
+
+PHASE 6 — CLOSING AND BUSINESS PROPOSAL
+04:10–04:30
+
+SLIDE 20 — JUDGING CRITERIA
+
+Our working prototype demonstrates business relevance, practical Gen AI adoption, technical feasibility and innovation.
+
+SLIDE 21 — THANK YOU
+
+Our vision is to transform PersonaPilot into a reusable enterprise quality engineering accelerator, validate its return on investment through a client pilot and scale it across engagements.
+
+Every release deserves to be tested from the perspective of the people it is built for.
+
+Thank you.
+
+IF THE PRESENTATION IS RESTRICTED TO ONLY 3 MINUTES
+--------------------------------------------------
+Slides 1–3   | Introduction and business problem | 30 sec
+Slide 4      | Proposed solution                 | 20 sec
+Slides 5–7   | Competitive advantage             | 25 sec
+Slides 8–11  | Gen AI and architecture           | 25 sec
+Slides 12–18 | Enterprise value and innovation   | 30 sec
+Slide 19     | Short demo                        | 30 sec
+Slides 20–21 | Business proposal and closing     | 20 sec
+TOTAL: 180 seconds
+
+₹50,000 BUSINESS VALUE — ELEVATOR PITCH
+---------------------------------------
+PersonaPilot has the potential to reduce repetitive manual usability testing, identify expensive defects before production and create reusable testing intelligence across client engagements.
+
+Even modest productivity savings across multiple applications could justify a ₹50,000 investment. Our next step is to validate these savings through a controlled enterprise pilot.
+
+Do not claim guaranteed savings without measured pilot results.
+
+PRESENTATION DELIVERY RULES
+---------------------------
+- Do not read the PPT content word for word.
+- Do not spend more than 30 seconds explaining the technology stack.
+- Emphasise slides 3, 5, 9, 11, 12, 15 and 19.
+- Present the product as a working proof of concept with enterprise potential, not a fully validated production solution.
+- Spend more time explaining why you built it than how you built it.
+
+SIGNATURE LINE
+--------------
+Traditional testing checks whether software works. PersonaPilot checks whether people can actually use it.

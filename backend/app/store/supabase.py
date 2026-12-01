@@ -1,0 +1,235 @@
+"""Supabase over its REST APIs (PostgREST + Storage). Schema: backend/supabase/schema.sql.
+
+Uses the secret / service_role key, which bypasses row-level security: backend only, never the frontend.
+"""
+import asyncio
+import copy
+import time
+
+import httpx
+
+BUCKET = "screenshots"
+NOT_REPEATABLE = ("/rpc/claim_run", "/rpc/create_twin", "/rpc/add_twin_version")
+# Read by every signed-in request. Writes through this store clear them at once; the age limit only bounds
+# changes made by another process (a script, a second server).
+CACHED_KINDS = ("session", "user", "workspace")
+CACHE_S = 15.0
+# Reuse connections between page clicks: a new TLS handshake costs several round trips.
+LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=60)
+
+
+class StoreError(RuntimeError):
+    pass
+
+
+class SupabaseStore:
+    def __init__(self, url: str, key: str, client: httpx.AsyncClient | None = None, retry_delay: float = 1.0):
+        self.url = url.rstrip("/")
+        self.headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+        self.client = client or httpx.AsyncClient(timeout=30, limits=LIMITS)
+        self.retry_delay = retry_delay
+        self._cache: dict[tuple, tuple[float, object]] = {}
+        self._writes = {kind: 0 for kind in CACHED_KINDS}
+
+    async def _request(self, method: str, path: str, *, headers=None, allow=(), **kwargs) -> httpx.Response:
+        """All calls here are safe to repeat (reads, upserts, idempotent updates), except the NOT_REPEATABLE RPCs."""
+        attempts = 1 if path.endswith(NOT_REPEATABLE) else 3
+        for attempt in range(1, attempts + 1):
+            try:
+                resp = await self.client.request(method, self.url + path, headers={**self.headers, **(headers or {})},
+                                                 **kwargs)
+            except httpx.HTTPError as e:
+                error = f"{type(e).__name__}: {e}"
+            else:
+                if resp.status_code < 300 or resp.status_code in allow:
+                    return resp
+                error = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                if resp.status_code < 500 and resp.status_code != 429:
+                    raise StoreError(f"supabase {method} {path}: {error}")
+            if attempt < attempts:
+                await asyncio.sleep(self.retry_delay * attempt)
+        raise StoreError(f"supabase {method} {path}: {error}")
+
+    async def _select(self, table: str, **params) -> list[dict]:
+        return (await self._request("GET", f"/rest/v1/{table}", params=params)).json()
+
+    async def _upsert(self, table: str, row: dict, on_conflict: str):
+        await self._request("POST", f"/rest/v1/{table}", params={"on_conflict": on_conflict}, json=row,
+                            headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+
+    async def _patch(self, table: str, fields: dict, **params):
+        await self._request("PATCH", f"/rest/v1/{table}", params=params, json=fields,
+                            headers={"Prefer": "return=minimal"})
+
+    async def create_run(self, run):
+        await self._upsert("runs", run, "id")
+
+    async def get_run(self, run_id):
+        rows = await self._select("runs", id=f"eq.{run_id}", select="*")
+        return rows[0] if rows else None
+
+    async def list_runs(self, limit=50):
+        return await self._select("runs", select="*", order="created_at.desc", limit=limit)
+
+    async def update_run(self, run_id, **fields):
+        await self._patch("runs", fields, id=f"eq.{run_id}")
+
+    async def claim_run(self, worker):
+        rows = (await self._request("POST", "/rest/v1/rpc/claim_run", json={"worker": worker})).json()
+        return rows[0] if rows else None
+
+    async def fail_stale_runs(self, older_than_s):
+        await self._patch(
+            "runs", {"status": "failed", "finished_at": time.time(),
+                     "error": "worker stopped before the run finished (restart or crash)"},
+            status="in.(running,analyzing)", heartbeat_at=f"lt.{time.time() - older_than_s}")
+
+    async def save_persona_run(self, run_id, persona_run):
+        row = {"run_id": run_id, "persona_id": persona_run["persona"],
+               "data": {k: v for k, v in persona_run.items() if k != "events"}}
+        await self._upsert("persona_runs", row, "run_id,persona_id")
+
+    async def add_step(self, run_id, persona_id, event):
+        await self._upsert("steps", {"run_id": run_id, "persona_id": persona_id, "step": event["step"], "data": event},
+                           "run_id,persona_id,step")
+
+    async def get_persona_runs(self, run_id):
+        personas, steps = await asyncio.gather(
+            self._select("persona_runs", run_id=f"eq.{run_id}", select="persona_id,data", order="persona_id"),
+            self._select("steps", run_id=f"eq.{run_id}", select="persona_id,data", order="persona_id,step"))
+        return [{**p["data"], "events": [s["data"] for s in steps if s["persona_id"] == p["persona_id"]]}
+                for p in personas]
+
+    async def save_screenshot(self, run_id, persona_id, name, data):
+        await self._request("POST", f"/storage/v1/object/{BUCKET}/{run_id}/{persona_id}/{name}", content=data,
+                            headers={"Content-Type": "image/jpeg", "x-upsert": "true"})
+
+    async def get_screenshot(self, run_id, persona_id, name):
+        resp = await self._request("GET", f"/storage/v1/object/{BUCKET}/{run_id}/{persona_id}/{name}",
+                                   allow=(400, 404))  # Storage reports a missing object as 400 or 404
+        return resp.content if resp.status_code == 200 else None
+
+    async def save_report(self, run_id, report):
+        await self._upsert("reports", {"run_id": run_id, "data": report}, "run_id")
+
+    async def get_report(self, run_id):
+        rows = await self._select("reports", run_id=f"eq.{run_id}", select="data")
+        return rows[0]["data"] if rows else None
+
+    async def save_review(self, run_id, finding_id, review):
+        await self._upsert("reviews", {"run_id": run_id, "finding_id": finding_id, "data": review},
+                           "run_id,finding_id")
+
+    async def get_reviews(self, run_id):
+        rows = await self._select("reviews", run_id=f"eq.{run_id}", select="finding_id,data")
+        return {r["finding_id"]: r["data"] for r in rows}
+
+    # --- digital twins (supabase/migrations/002_behavioural_intelligence.sql) ---
+    async def _rpc(self, name: str, **args):
+        return (await self._request("POST", f"/rest/v1/rpc/{name}", json=args)).json()
+
+    async def create_twin(self, twin, version):
+        return await self._rpc("create_twin", p_twin=twin, p_version=version)
+
+    async def get_twin(self, twin_id):
+        rows = await self._select("digital_twins", id=f"eq.{twin_id}", select="data")
+        return rows[0]["data"] if rows else None
+
+    async def list_twins(self):
+        return [r["data"] for r in await self._select("digital_twins", select="data", order="created_at,id")]
+
+    async def add_twin_version(self, twin_id, expected_version, version):
+        return await self._rpc("add_twin_version", p_twin_id=twin_id, p_expected=expected_version, p_version=version)
+
+    async def set_twin_flags(self, twin_id, fields):
+        twin = await self.get_twin(twin_id)
+        if twin:
+            await self._patch("digital_twins", {"data": {**twin, **fields}}, id=f"eq.{twin_id}")
+
+    async def get_twin_versions(self, twin_id):
+        rows = await self._select("twin_versions", twin_id=f"eq.{twin_id}", select="data", order="version")
+        return [r["data"] for r in rows]
+
+    async def add_observations(self, observations):
+        if not observations:
+            return
+        rows = [{"id": o["id"], "twin_id": o["twin_id"], "run_id": o["run_id"],
+                 "observation_type": o["observation_type"], "validation_status": o["validation_status"],
+                 "data": o, "created_at": o["created_at"]} for o in observations]
+        await self._request("POST", "/rest/v1/behaviour_observations", params={"on_conflict": "id"}, json=rows,
+                            headers={"Prefer": "resolution=ignore-duplicates,return=minimal"})
+
+    async def list_observations(self, twin_id):
+        rows = await self._select("behaviour_observations", twin_id=f"eq.{twin_id}", select="data",
+                                  order="created_at.desc,id", limit=1000)
+        return [r["data"] for r in rows]
+
+    async def update_observation(self, observation):
+        await self._patch("behaviour_observations",
+                          {"validation_status": observation["validation_status"], "data": observation},
+                          id=f"eq.{observation['id']}")
+
+    async def save_twin_metrics(self, row):
+        await self._upsert("twin_metrics", {"twin_id": row["twin_id"], "run_id": row["run_id"], "data": row,
+                                            "created_at": row["created_at"]}, "twin_id,run_id")
+
+    async def list_twin_metrics(self, twin_id):
+        rows = await self._select("twin_metrics", twin_id=f"eq.{twin_id}", select="data",
+                                  order="created_at.desc", limit=200)
+        return [r["data"] for r in rows]
+
+    async def add_proposal_decision(self, proposal):
+        resp = await self._request(
+            "POST", "/rest/v1/twin_proposals", params={"on_conflict": "id"},
+            json={"id": proposal["id"], "twin_id": proposal["twin_id"], "status": proposal["status"], "data": proposal},
+            headers={"Prefer": "resolution=ignore-duplicates,return=representation"})
+        return bool(resp.json())
+
+    async def list_proposal_decisions(self, twin_id):
+        rows = await self._select("twin_proposals", twin_id=f"eq.{twin_id}", select="data")
+        return [r["data"] for r in rows]
+
+    # --- records (supabase/migrations/003_records.sql) ---
+    def _forget(self, kind: str):
+        if kind in CACHED_KINDS:
+            self._writes[kind] += 1
+            self._cache = {k: v for k, v in self._cache.items() if k[0] != kind}
+
+    async def save_record(self, kind, record):
+        self._forget(kind)
+        try:
+            await self._upsert("records", {"kind": kind, "id": record["id"], "data": record,
+                                           "created_at": record["created_at"]}, "kind,id")
+        finally:  # even a failed write may have reached the database
+            self._forget(kind)
+
+    async def _cached(self, key: tuple, load):
+        """`load()` for slow-changing record kinds, remembered for CACHE_S. Callers get their own copy."""
+        kind = key[0]
+        if kind not in CACHED_KINDS:
+            return await load()
+        hit = self._cache.get(key)
+        if hit and time.monotonic() - hit[0] < CACHE_S:
+            return copy.deepcopy(hit[1])
+        writes, started = self._writes[kind], time.monotonic()
+        value = await load()
+        if value is not None and writes == self._writes[kind]:  # not overtaken by a write
+            self._cache[key] = (started, value)
+        return copy.deepcopy(value)
+
+    async def get_record(self, kind, record_id):
+        async def load():
+            rows = await self._select("records", kind=f"eq.{kind}", id=f"eq.{record_id}", select="data")
+            return rows[0]["data"] if rows else None
+
+        return await self._cached((kind, record_id), load)
+
+    async def list_records(self, kind):
+        async def load():
+            rows = await self._select("records", kind=f"eq.{kind}", select="data", order="created_at,id")
+            return [r["data"] for r in rows]
+
+        return await self._cached((kind, None), load)
+
+    async def close(self):
+        await self.client.aclose()
